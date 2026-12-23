@@ -1,0 +1,18 @@
+# Build output
+bin/
+obj/
+
+# Local build artifacts
+*.user
+*.suo
+*.cache
+
+# IDE
+.vs/
+.idea/
+
+# Environment / settings
+appsettings.Development.json
+
+# Kilo config
+.kilo/
