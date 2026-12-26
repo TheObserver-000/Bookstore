@@ -1,0 +1,29 @@
+:root {
+  --bs-font-sans-serif: "Vazirmatn", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --bookstore-cream: #f7f3ea;
+  --bookstore-ink: #2f2a24;
+  --bookstore-accent: #7c4a2d;
+}
+
+body {
+  font-family: var(--bs-font-sans-serif);
+  background-color: var(--bookstore-cream);
+  color: var(--bookstore-ink);
+  min-height: 100vh;
+}
+
+.bookstore-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bookstore-hero {
+  background: linear-gradient(135deg, #fffaf1 0%, #f2e5d4 100%);
+  border-bottom: 1px solid #e5d8c5;
+}
+
+.bookstore-brand {
+  color: var(--bookstore-accent);
+  font-weight: 700;
+}

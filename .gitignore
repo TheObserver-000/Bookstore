@@ -10,9 +10,23 @@ obj/
 # IDE
 .vs/
 .idea/
+.vscode/
 
-# Environment / settings
-appsettings.Development.json
+# Runtime data, local databases, and secrets
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+logs/
+.env
+.env.*
+appsettings.*.local.json
 
-# Kilo config
-# .kilo/
+# Frontend dependencies and local build output
+node_modules/
+client/dist/
+
+# Generated SPA production output
+src/Bookstore.Api/wwwroot/
+
+# Kilo config: .kilo/ is tracked; machine-local files are ignored by .kilo/.gitignore
