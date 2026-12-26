@@ -357,9 +357,11 @@ Each phase depends on all earlier phases. Tests are added incrementally in the p
 
 **Dependencies:** Phases 3–7 (all required APIs).
 
+**Design/styling:** Follow the approved **UI Design Direction — Bookstore** section in `docs/technical-decisions.md` (palette tokens, radius, shadow, typography, RTL, accent rules, admin density) for all layout, page, component, and verification work.
+
 **Implementation tasks:**
 
-1. Finalize shared RTL layout (`index.html`, layout component): header with brand, nav links (خانه، کتاب‌ها، سبد خرید، سفارش‌های من، حساب کاربری، مدیریت for admin), login/logout/register links, cart item count badge, responsive mobile collapse, footer; Vazirmatn/Bootstrap RTL/Icons styling.
+1. Finalize shared RTL layout (`index.html`, layout component): header with brand, nav links (خانه، کتاب‌ها، سبد خرید، سفارش‌های من، حساب کاربری، مدیریت for admin), login/logout/register links, cart item count badge, responsive mobile collapse, footer; Vazirmatn/Bootstrap RTL/Icons styling per the UI Design Direction tokens.
 2. Implement core modules: `api.js` (base `/api/v1`, credentials, JSON/multipart, CSRF cache/refresh/retry, Problem Details parsing, 401/403 handling), `auth.js` (`/me` bootstrap, login/register/logout, role helpers, CSRF refresh), `router.js` (routes, History API, guards, not-found), `format.js` (Toman/Persian dates/status labels), `ui.js` (alerts/toasts/confirmation).
 3. Implement shared components: `bookCard.js` (cover placeholder, title, author, price, category, availability, details link), `pagination.js`, `states.js` (loading spinner, empty, error+retry).
 4. Customer pages:
@@ -382,7 +384,7 @@ Each phase depends on all earlier phases. Tests are added incrementally in the p
 7. Implement loading/empty/error/success states consistently; basic client validation for required/length/price/stock/quantity/password confirmation; server validation errors mapped into forms/alerts.
 8. Ensure auth state updates layout (login/register ↔ logout/account/admin links); after login/register/logout refresh CSRF token and current user; handle 401 by clearing state and redirecting to login with return URL; 403 shows access-denied message.
 9. Verify Vite build (`npm run build`) outputs to API `wwwroot`; verify production SPA fallback in Phase 10 (or API fallback route prepared).
-10. Manual responsive check at desktop and mobile widths; RTL forms/tables/cards.
+10. Manual responsive check at desktop and mobile widths; RTL forms/tables/cards, and confirm UI conformance to the UI Design Direction tokens (no default Bootstrap blue, gradients, or heavy shadows).
 
 **Expected files/components:** all files under `client/src/js/{core,components,pages,admin}`, `client/index.html`, `client/src/css/main.css`, `client/vite.config.js`, `client/package.json`, Vite build output.
 

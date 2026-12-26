@@ -4,37 +4,67 @@ import 'bootstrap-icons/font/bootstrap-icons.min.css';
 import '../css/main.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
+import { register, start, onChange, navigate } from './core/router.js';
+import { loadCurrentUser, clearUser } from './core/auth.js';
+import { setUnauthorizedHandler } from './core/api.js';
+import { mountShell } from './components/layout.js';
+
+import homePage from './pages/home.js';
+import catalogPage from './pages/catalog.js';
+import bookDetailsPage from './pages/book-details.js';
+import loginPage from './pages/login.js';
+import registerPage from './pages/register.js';
+import cartPage from './pages/cart.js';
+import checkoutPage from './pages/checkout.js';
+import ordersPage from './pages/orders.js';
+import orderDetailsPage from './pages/order-details.js';
+import accountPage from './pages/account.js';
+import forbiddenPage from './pages/forbidden.js';
+import notFoundPage from './pages/not-found.js';
+
+import adminDashboardPage from './admin/dashboard.js';
+import adminBooksPage from './admin/books.js';
+import adminBookEditPage from './admin/book-edit.js';
+import adminCategoriesPage from './admin/categories.js';
+import adminOrdersPage from './admin/orders.js';
+import adminOrderDetailsPage from './admin/order-details.js';
+
 const app = document.getElementById('app');
+const main = mountShell(app);
 
-if (app) {
-  app.innerHTML = `
-    <div class="bookstore-shell">
-      <header class="bookstore-hero py-4 mb-4">
-        <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-book-half fs-3 bookstore-brand" aria-hidden="true"></i>
-            <div>
-              <h1 class="h4 mb-0 bookstore-brand">کتاب‌فروشی بوک‌استور</h1>
-              <p class="text-secondary small mb-0">کتاب‌های فارسی، آنلاین و در دسترس</p>
-            </div>
-          </div>
-          <span class="badge text-bg-light border px-3 py-2">در حال راه‌اندازی فروشگاه</span>
-        </div>
-      </header>
+setUnauthorizedHandler(() => {
+  clearUser();
+  const returnUrl = `${window.location.pathname}${window.location.search}`;
+  navigate(`/login?returnUrl=${encodeURIComponent(returnUrl)}`, { replace: true });
+});
 
-      <main class="container flex-grow-1">
-        <section class="card border-0 shadow-sm">
-          <div class="card-body p-4 text-center">
-            <i class="bi bi-shop-window fs-1 text-secondary" aria-hidden="true"></i>
-            <h2 class="h5 mt-3">پیشخوان فروشگاه آماده می‌شود</h2>
-            <p class="text-secondary mb-0">پس از تکمیل راه‌اندازی، فهرست کتاب‌ها و مدیریت فروشگاه در همین صفحه نمایش داده می‌شود.</p>
-          </div>
-        </section>
-      </main>
+onChange(({ options }) => {
+  document.title = options && options.title ? `${options.title} | کتاب‌فروشی بوک‌استور` : 'کتاب‌فروشی بوک‌استور';
+});
 
-      <footer class="container py-4 text-center text-secondary small">
-        © کتاب‌فروشی بوک‌استور
-      </footer>
-    </div>
-  `;
+register('/', homePage, { title: 'خانه' });
+register('/books', catalogPage, { title: 'کتاب‌ها' });
+register('/books/:id', bookDetailsPage, { title: 'جزئیات کتاب' });
+register('/login', loginPage, { title: 'ورود' });
+register('/register', registerPage, { title: 'ثبت‌نام' });
+register('/cart', cartPage, { guard: 'auth', title: 'سبد خرید' });
+register('/checkout', checkoutPage, { guard: 'auth', title: 'تسویه حساب' });
+register('/orders', ordersPage, { guard: 'auth', title: 'سفارش‌های من' });
+register('/orders/:id', orderDetailsPage, { guard: 'auth', title: 'جزئیات سفارش' });
+register('/account', accountPage, { guard: 'auth', title: 'حساب کاربری' });
+register('/forbidden', forbiddenPage, { title: 'دسترسی مجاز نیست' });
+
+register('/admin', adminDashboardPage, { guard: 'admin', title: 'داشبورد مدیریت' });
+register('/admin/books', adminBooksPage, { guard: 'admin', title: 'مدیریت کتاب‌ها' });
+register('/admin/books/new', adminBookEditPage, { guard: 'admin', title: 'کتاب جدید' });
+register('/admin/books/:id/edit', adminBookEditPage, { guard: 'admin', title: 'ویرایش کتاب' });
+register('/admin/categories', adminCategoriesPage, { guard: 'admin', title: 'مدیریت دسته‌بندی‌ها' });
+register('/admin/orders', adminOrdersPage, { guard: 'admin', title: 'مدیریت سفارش‌ها' });
+register('/admin/orders/:id', adminOrderDetailsPage, { guard: 'admin', title: 'جزئیات سفارش' });
+
+async function bootstrap() {
+  await loadCurrentUser();
+  start(main, { notFound: notFoundPage });
 }
+
+bootstrap();

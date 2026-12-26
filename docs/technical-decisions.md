@@ -95,3 +95,27 @@ Phase 1 verification gate result: a stable EF Core 10-compatible MySQL provider 
 - Cover storage: `IBookCoverStorage` implemented by `LocalBookCoverStorage` using `Storage:CoversPath` (relative paths resolved from the content root); GUID filenames; non-empty files up to 2 MB with matching extension, content type, and magic bytes for JPEG/PNG/WebP; returns `/uploads/covers/{file}`. Uploads save the file first then update the DB, cleaning up the new file if DB save fails; old files are deleted best-effort after a successful update and missing old files are ignored.
 - Upload serving: a separate `PhysicalFileProvider` maps `/uploads/covers` to `Storage:CoversPath` outside `wwwroot`, with explicit safe content types, `ServeUnknownFileTypes=false`, `nosniff`, and caching; no directory browsing.
 - Admin probe placeholder removed; authorization integration tests target the real admin catalog endpoints.
+
+## UI Design Direction — Bookstore
+
+Single source of truth for the Phase 8 frontend look and feel. The design tokens live in `client/src/css/main.css` and apply to every customer and admin page; no raw hex values are used outside the token block.
+
+| Token | Value | Usage |
+|---|---|---|
+| Cream | `#F6F2EA` | Page background (`--bs-body-bg`) |
+| Surface | `#FFFFFF` | Cards, tables, forms, header/footer |
+| Primary | `#293D33` | Primary actions (forest green), links, focus ring |
+| Accent (clay) | `#B98255` | Icons, borders, highlights, secondary treatments |
+| Text | `#292B28` | Body text (`--bs-body-color`) |
+| Sand | `#E9E1D4` | Borders, secondary backgrounds, muted surfaces |
+
+- **Typography:** Vazirmatn variable font (`--bs-font-sans-serif`); RTL (`dir="rtl"`, `lang="fa"`) is mandatory for every page.
+- **Radius:** `--radius-sm: 10px`, `--radius-md: 12px`, `--radius-lg: 14px`.
+- **Shadows:** one subtle elevation shadow; no heavy or layered shadows, no gradients.
+- **Icons:** Bootstrap Icons only.
+- **Primary actions:** forest green buttons with light text. Clay is only for accents, icons, borders, and highlights — never behind small text (insufficient contrast).
+- **Semantic states:** alerts/badges derive from the palette plus muted success/danger/warning tints; no bright bootstrap blues.
+- **Admin:** same palette, typography, radius, and components as the storefront, with denser tables/forms and less decorative whitespace.
+- **Motion:** minimal, and respect `prefers-reduced-motion`.
+
+This section is referenced by Phase 8 (layout, styling, and manual browser verification tasks) in `docs/implementation-plan.md`.
