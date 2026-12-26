@@ -121,6 +121,33 @@ public sealed class AuthService : IAuthService
         return user is null ? null : await MapUserDtoAsync(user);
     }
 
+    public async Task<IReadOnlyDictionary<string, UserDto>> GetUsersAsync(
+        IEnumerable<string> userIds,
+        CancellationToken cancellationToken = default)
+    {
+        var users = new Dictionary<string, UserDto>(StringComparer.Ordinal);
+        foreach (var userId in userIds
+                     .Where(id => !string.IsNullOrWhiteSpace(id))
+                     .Distinct(StringComparer.Ordinal))
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user is not null)
+            {
+                users[userId] = await MapUserDtoAsync(user);
+            }
+        }
+
+        return users;
+    }
+
+    public async Task<int> CountUsersInRoleAsync(
+        string roleName,
+        CancellationToken cancellationToken = default)
+    {
+        var users = await _userManager.GetUsersInRoleAsync(roleName);
+        return users.Count;
+    }
+
     private async Task<UserDto> MapUserDtoAsync(ApplicationUser user)
     {
         var roles = await _userManager.GetRolesAsync(user);

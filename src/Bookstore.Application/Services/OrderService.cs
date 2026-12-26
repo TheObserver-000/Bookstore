@@ -1,4 +1,6 @@
 using Bookstore.Application.Common.Exceptions;
+using Bookstore.Application.DTOs.Admin;
+using Bookstore.Application.DTOs.Auth;
 using Bookstore.Application.DTOs.Common;
 using Bookstore.Application.DTOs.Orders;
 using Bookstore.Application.Interfaces;
@@ -200,6 +202,119 @@ public sealed class OrderService : IOrderService
         return await GetOwnOrderDetailsAsync(userId, orderId, cancellationToken);
     }
 
+    public async Task<PagedResult<AdminOrderSummaryDto>> GetAdminOrdersAsync(
+        OrderStatus? status,
+        int? page,
+        int? pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (status.HasValue && !Enum.IsDefined(status.Value))
+        {
+            throw new ValidationException("status", "Invalid order status.");
+        }
+
+        var (pageValue, pageSizeValue) = BookValidators.ValidatePagination(page, pageSize);
+
+        var query = _dbContext.Orders
+            .AsNoTracking()
+            .Include(order => order.Items)
+            .AsQueryable();
+
+        if (status.HasValue)
+        {
+            query = query.Where(order => order.Status == status.Value);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var orders = await query
+            .OrderByDescending(order => order.CreatedAtUtc)
+            .ThenByDescending(order => order.Id)
+            .Skip((pageValue - 1) * pageSizeValue)
+            .Take(pageSizeValue)
+            .ToListAsync(cancellationToken);
+
+        var users = await _authService.GetUsersAsync(
+            orders.Select(order => order.UserId),
+            cancellationToken);
+
+        var items = orders
+            .Select(order =>
+            {
+                users.TryGetValue(order.UserId, out var customer);
+                return new AdminOrderSummaryDto(
+                    order.Id,
+                    GetDisplayName(order.UserId, customer),
+                    customer?.Email ?? string.Empty,
+                    order.Status,
+                    order.TotalAmount,
+                    order.Items.Sum(item => item.Quantity),
+                    order.CreatedAtUtc);
+            })
+            .ToList();
+
+        return CreatePagedResult(items, pageValue, pageSizeValue, totalCount);
+    }
+
+    public async Task<AdminOrderDetailsDto> GetAdminOrderByIdAsync(
+        int orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _dbContext.Orders
+            .AsNoTracking()
+            .Include(item => item.Items)
+            .ThenInclude(item => item.Book)
+            .Include(item => item.StatusHistory)
+            .FirstOrDefaultAsync(item => item.Id == orderId, cancellationToken);
+
+        if (order is null)
+        {
+            throw new NotFoundException("Order was not found.");
+        }
+
+        return await MapAdminDetailsAsync(order, cancellationToken);
+    }
+
+    public async Task<AdminOrderDetailsDto> ChangeOrderStatusAsync(
+        string adminUserId,
+        int orderId,
+        OrderStatus newStatus,
+        string? note,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(newStatus))
+        {
+            throw new ValidationException("status", "Invalid order status.");
+        }
+
+        var normalizedNote = OrderValidators.NormalizeNote(note);
+
+        var order = await _dbContext.Orders
+            .AsNoTracking()
+            .Include(item => item.Items)
+            .FirstOrDefaultAsync(item => item.Id == orderId, cancellationToken);
+
+        if (order is null)
+        {
+            throw new NotFoundException("Order was not found.");
+        }
+
+        if (newStatus == OrderStatus.Cancelled)
+        {
+            if (!OrderStatusRules.CanAdminCancel(order.Status) ||
+                !OrderStatusRules.CanTransition(order.Status, newStatus))
+            {
+                throw new ConflictException("Order cannot be cancelled in its current status.");
+            }
+        }
+        else if (!OrderStatusRules.CanTransition(order.Status, newStatus))
+        {
+            throw new ConflictException($"Order cannot transition from {order.Status} to {newStatus}.");
+        }
+
+        await TransitionStatusAsync(order, newStatus, adminUserId, normalizedNote, cancellationToken);
+        return await GetAdminOrderByIdAsync(orderId, cancellationToken);
+    }
+
     private async Task<OrderDetailsDto> GetOwnOrderDetailsAsync(
         string userId,
         int orderId,
@@ -292,18 +407,49 @@ public sealed class OrderService : IOrderService
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var changedBy = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var actorId in actorIds)
-        {
-            var user = await _authService.GetCurrentUserAsync(actorId, cancellationToken);
-            changedBy[actorId] = !string.IsNullOrWhiteSpace(user?.FullName)
-                ? user!.FullName
-                : !string.IsNullOrWhiteSpace(user?.Email)
-                    ? user!.Email
-                    : actorId;
-        }
+        var users = await _authService.GetUsersAsync(actorIds, cancellationToken);
+        var changedBy = BuildDisplayNames(actorIds, users);
 
-        var items = order.Items
+        return new OrderDetailsDto(
+            order.Id,
+            order.Status,
+            order.TotalAmount,
+            order.CreatedAtUtc,
+            order.UpdatedAtUtc,
+            MapItems(order),
+            MapHistory(order, changedBy));
+    }
+
+    private async Task<AdminOrderDetailsDto> MapAdminDetailsAsync(
+        Order order,
+        CancellationToken cancellationToken)
+    {
+        var userIds = new List<string> { order.UserId };
+        userIds.AddRange(order.StatusHistory.Select(entry => entry.ChangedByUserId));
+
+        var users = await _authService.GetUsersAsync(userIds, cancellationToken);
+        users.TryGetValue(order.UserId, out var customer);
+
+        var changedBy = BuildDisplayNames(userIds, users);
+        var customerDto = new AdminOrderCustomerDto(
+            order.UserId,
+            GetDisplayName(order.UserId, customer),
+            customer?.Email ?? string.Empty);
+
+        return new AdminOrderDetailsDto(
+            order.Id,
+            customerDto,
+            order.Status,
+            order.TotalAmount,
+            order.CreatedAtUtc,
+            order.UpdatedAtUtc,
+            MapItems(order),
+            MapHistory(order, changedBy));
+    }
+
+    private static List<OrderItemDto> MapItems(Order order)
+    {
+        return order.Items
             .OrderBy(item => item.Id)
             .Select(item => new OrderItemDto(
                 item.BookId,
@@ -313,26 +459,55 @@ public sealed class OrderService : IOrderService
                 item.LineTotal,
                 item.Book?.CoverImagePath))
             .ToList();
+    }
 
-        var history = order.StatusHistory
+    private static List<OrderStatusHistoryDto> MapHistory(
+        Order order,
+        IReadOnlyDictionary<string, string> displayNames)
+    {
+        return order.StatusHistory
             .OrderBy(entry => entry.ChangedAtUtc)
             .ThenBy(entry => entry.Id)
             .Select(entry => new OrderStatusHistoryDto(
                 entry.FromStatus,
                 entry.ToStatus,
                 entry.ChangedAtUtc,
-                changedBy[entry.ChangedByUserId],
+                displayNames.TryGetValue(entry.ChangedByUserId, out var name)
+                    ? name
+                    : entry.ChangedByUserId,
                 entry.Note))
             .ToList();
+    }
 
-        return new OrderDetailsDto(
-            order.Id,
-            order.Status,
-            order.TotalAmount,
-            order.CreatedAtUtc,
-            order.UpdatedAtUtc,
-            items,
-            history);
+    private static Dictionary<string, string> BuildDisplayNames(
+        IEnumerable<string> userIds,
+        IReadOnlyDictionary<string, UserDto> users)
+    {
+        return userIds
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(
+                userId => userId,
+                userId =>
+                {
+                    users.TryGetValue(userId, out var user);
+                    return GetDisplayName(userId, user);
+                },
+                StringComparer.Ordinal);
+    }
+
+    private static string GetDisplayName(string userId, UserDto? user)
+    {
+        if (!string.IsNullOrWhiteSpace(user?.FullName))
+        {
+            return user!.FullName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(user?.Email))
+        {
+            return user!.Email;
+        }
+
+        return userId;
     }
 
     private static PagedResult<T> CreatePagedResult<T>(

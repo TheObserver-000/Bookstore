@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IBookService, BookService>();
         services.AddScoped<ICartService, CartService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IBookCoverStorage, LocalBookCoverStorage>();
         services.AddHostedService<DatabaseInitializer>();
 
