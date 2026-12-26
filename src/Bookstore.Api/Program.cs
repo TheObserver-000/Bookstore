@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Bookstore.Api.Extensions;
 using Bookstore.Api.Filters;
 using Bookstore.Api.Middleware;
@@ -5,7 +6,10 @@ using Bookstore.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers(options => options.Filters.Add<AntiforgeryValidationFilter>());
+builder.Services
+    .AddControllers(options => options.Filters.Add<AntiforgeryValidationFilter>())
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddInfrastructure(builder.Configuration);
