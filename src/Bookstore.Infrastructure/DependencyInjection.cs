@@ -1,6 +1,8 @@
 using Bookstore.Infrastructure.Data;
 using Bookstore.Infrastructure.Identity;
+using Bookstore.Infrastructure.Services;
 using Bookstore.Application.Interfaces;
+using Bookstore.Application.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -31,9 +33,7 @@ public static class DependencyInjection
             services.AddDbContext<SqliteBookstoreDbContext>(options => options.UseSqlite(connectionString));
             services.AddScoped<BookstoreDbContext>(sp => sp.GetRequiredService<SqliteBookstoreDbContext>());
             services.AddScoped<IBookstoreDbContext>(sp => sp.GetRequiredService<SqliteBookstoreDbContext>());
-            services.AddIdentityCore<ApplicationUser>()
-                .AddRoles<IdentityRole>()
-                .AddEntityFrameworkStores<SqliteBookstoreDbContext>();
+            AddIdentityServices<SqliteBookstoreDbContext>(services);
         }
         else if (provider.Equals("MySql", StringComparison.OrdinalIgnoreCase))
         {
@@ -47,9 +47,7 @@ public static class DependencyInjection
             services.AddDbContext<MySqlBookstoreDbContext>(options => options.UseMySQL(connectionString));
             services.AddScoped<BookstoreDbContext>(sp => sp.GetRequiredService<MySqlBookstoreDbContext>());
             services.AddScoped<IBookstoreDbContext>(sp => sp.GetRequiredService<MySqlBookstoreDbContext>());
-            services.AddIdentityCore<ApplicationUser>()
-                .AddRoles<IdentityRole>()
-                .AddEntityFrameworkStores<MySqlBookstoreDbContext>();
+            AddIdentityServices<MySqlBookstoreDbContext>(services);
         }
         else
         {
@@ -57,8 +55,31 @@ public static class DependencyInjection
                 $"Unsupported database provider '{provider}'. Supported values are 'Sqlite' and 'MySql'.");
         }
 
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IBookService, BookService>();
+        services.AddScoped<IBookCoverStorage, LocalBookCoverStorage>();
         services.AddHostedService<DatabaseInitializer>();
 
         return services;
+    }
+
+    private static void AddIdentityServices<TContext>(IServiceCollection services)
+        where TContext : DbContext
+    {
+        services.AddIdentityCore<ApplicationUser>(ConfigureIdentityOptions)
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<TContext>()
+            .AddSignInManager();
+    }
+
+    private static void ConfigureIdentityOptions(IdentityOptions options)
+    {
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.User.RequireUniqueEmail = true;
     }
 }

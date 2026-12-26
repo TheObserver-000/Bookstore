@@ -77,3 +77,21 @@ Phase 1 verification gate result: a stable EF Core 10-compatible MySQL provider 
 
 - Identity string key/FK columns are capped at 255 characters to keep `utf8mb4` composite indexes under MySQL's 3072-byte limit (`AspNetUserRoles` PK).
 - Both provider migration sets were generated from the same shared EF configurations with explicit `--context`; MySQL migration application against a real instance remains a Phase 9 gate.
+
+## Phase 3 Additions
+
+- Infrastructure references the `Microsoft.AspNetCore.App` shared framework (`FrameworkReference`) so `SignInManager` and Identity cookie infrastructure are available; the explicit `Microsoft.Extensions.Hosting.Abstractions` package was removed as redundant under that framework reference.
+- Identity options: password length ≥ 8 with digit and lowercase required, uppercase and non-alphanumeric not required, unique email; roles `Customer` and `Admin` seeded before admin creation; registration always assigns `Customer`.
+- Authentication cookie: `HttpOnly`, `SameSite=Lax`, `SecurePolicy=SameAsRequest` in Development and `Always` otherwise, 14-day sliding expiry, persistent only when `rememberMe` is requested; cookie events return 401/403 Problem Details instead of redirects.
+- Antiforgery: cookie `Bookstore.Antiforgery` (`HttpOnly`, `SameSite=Lax`, secure outside Development), header `X-CSRF-TOKEN`; global authorization filter validates all non-safe methods (GET/HEAD/OPTIONS/TRACE exempt) and returns 400 Problem Details; `GET /api/v1/auth/csrf` issues tokens via `GetAndStoreTokens`; tokens are identity-bound and refreshed after login/register/logout.
+- Rate limiting: named policy `auth` (fixed window per IP, `RateLimiting:Auth:PermitLimit`/`WindowSeconds`, default 10/60) applied to login and register; rejections return 429 Problem Details with `Retry-After` when available.
+- CORS: named policy `Frontend` from `Cors:AllowedOrigins` with credentials and allowed headers `Content-Type`, `X-CSRF-TOKEN`; Vite proxy remains the primary development path.
+- Error baseline: typed application exceptions (`ValidationException`, `UnauthorizedException`, `NotFoundException`, `ConflictException`) map to Problem Details; unexpected exceptions return a generic 500 Problem Details and are logged with trace ID, never including passwords or tokens.
+
+## Phase 4 Additions
+
+- Catalog services live in Application (`BookService`, `CategoryService`) and use `IBookstoreDbContext` with manual DTO mapping; public queries require `Book.IsActive && Category.IsActive`; public details return 404 for missing/inactive books or inactive categories; admin book listings default to active books and include inactive records when `includeInactive=true`; admin book details and admin category lists always include inactive records. Stable ordering is newest first (`CreatedAtUtc` descending) then `Id`; category names are trimmed and checked for case-insensitive uniqueness before saving (DB unique violations map to 409).
+- Request validation combines DataAnnotations with `BookValidators`/`CategoryValidators`: trimmed title/author/description/category lengths, price `> 0` and within `decimal(18,2)` precision, non-negative stock, page defaults 1/12 with max 50, search trimmed max 100, category filter `> 0`.
+- Cover storage: `IBookCoverStorage` implemented by `LocalBookCoverStorage` using `Storage:CoversPath` (relative paths resolved from the content root); GUID filenames; non-empty files up to 2 MB with matching extension, content type, and magic bytes for JPEG/PNG/WebP; returns `/uploads/covers/{file}`. Uploads save the file first then update the DB, cleaning up the new file if DB save fails; old files are deleted best-effort after a successful update and missing old files are ignored.
+- Upload serving: a separate `PhysicalFileProvider` maps `/uploads/covers` to `Storage:CoversPath` outside `wwwroot`, with explicit safe content types, `ServeUnknownFileTypes=false`, `nosniff`, and caching; no directory browsing.
+- Admin probe placeholder removed; authorization integration tests target the real admin catalog endpoints.

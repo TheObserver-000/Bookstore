@@ -8,17 +8,22 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
 {
     private readonly string _environment;
     private readonly Dictionary<string, string?> _settings;
+    private readonly Action<IWebHostBuilder>? _configureWebHost;
     private readonly bool _ownsDatabase;
+    private readonly bool _ownsCoversPath;
 
     public string? SqliteDatabasePath { get; }
+    public string CoversPath { get; }
 
     public TestAppFactory(
         string environment,
         Dictionary<string, string?> settings,
-        string? sqliteDatabasePath = null)
+        string? sqliteDatabasePath = null,
+        Action<IWebHostBuilder>? configureWebHost = null)
     {
         _environment = environment;
         _settings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase);
+        _configureWebHost = configureWebHost;
 
         if (sqliteDatabasePath is null)
         {
@@ -36,10 +41,24 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
             _settings["Database:Provider"] = "Sqlite";
             _settings["ConnectionStrings:Sqlite"] = $"Data Source={SqliteDatabasePath}";
         }
+
+        if (_settings.TryGetValue("Storage:CoversPath", out var configuredCoversPath) &&
+            !string.IsNullOrWhiteSpace(configuredCoversPath))
+        {
+            CoversPath = configuredCoversPath;
+            _ownsCoversPath = false;
+        }
+        else
+        {
+            CoversPath = Path.Combine(Path.GetTempPath(), $"bookstore-covers-{Guid.NewGuid():N}");
+            _ownsCoversPath = true;
+            _settings["Storage:CoversPath"] = CoversPath;
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        _configureWebHost?.Invoke(builder);
         builder.UseEnvironment(_environment);
         foreach (var setting in _settings)
         {
@@ -61,6 +80,28 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
             TryDelete(SqliteDatabasePath);
             TryDelete(SqliteDatabasePath + "-shm");
             TryDelete(SqliteDatabasePath + "-wal");
+        }
+
+        if (disposing && _ownsCoversPath && !string.IsNullOrWhiteSpace(CoversPath))
+        {
+            TryDeleteDirectory(CoversPath);
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 
