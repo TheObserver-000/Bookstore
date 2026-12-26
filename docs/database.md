@@ -19,7 +19,7 @@
 
 - `FullName` — `nvarchar(150)`, required.
 
-Standard tables retained: `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`. Role names: `Customer`, `Admin`.
+Standard tables retained: `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`. Role names: `Customer`, `Admin`. Identity string key/foreign-key columns are capped at 255 characters (instead of the 450 default) so composite `utf8mb4` indexes stay within MySQL's 3072-byte index limit.
 
 ### Categories
 

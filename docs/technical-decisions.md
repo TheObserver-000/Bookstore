@@ -68,3 +68,12 @@ Verified on 2026-12-26 against NuGet.org and the local toolchain:
 | `vazirmatn` | `33.0.3` | Persian variable font |
 
 Phase 1 verification gate result: a stable EF Core 10-compatible MySQL provider is available (`MySql.EntityFrameworkCore` `10.0.12`), so implementation may proceed to Phase 2.
+
+## Phase 2 Additions
+
+| Component | Verified Version | Notes |
+|---|---|---|
+| `Microsoft.Extensions.Hosting.Abstractions` | `10.0.16` | `IHostedService`/`IHostEnvironment` for `DatabaseInitializer` in Infrastructure |
+
+- Identity string key/FK columns are capped at 255 characters to keep `utf8mb4` composite indexes under MySQL's 3072-byte limit (`AspNetUserRoles` PK).
+- Both provider migration sets were generated from the same shared EF configurations with explicit `--context`; MySQL migration application against a real instance remains a Phase 9 gate.
